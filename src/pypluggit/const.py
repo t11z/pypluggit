@@ -5,8 +5,7 @@ from __future__ import annotations
 from enum import IntEnum, IntFlag
 
 DEFAULT_PORT = 502
-DEFAULT_DEVICE_ID = 1
-DEFAULT_TIMEOUT = 5.0
+DEFAULT_UNIT_ID = 1
 
 #: The unit reports this value for T5 when no room sensor is connected.
 NO_SENSOR_TEMPERATURE = 88.0

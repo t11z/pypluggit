@@ -1,15 +1,20 @@
 # pypluggit
 
-Async Python client for Pluggit ventilation units (Avent AP190/AP310/AP460) over
-Modbus TCP. It has no dependency on Home Assistant and is meant as the device
-library behind a Home Assistant integration.
+Async Python library for Pluggit ventilation units (Avent AP190/AP310/AP460)
+over Modbus. It has no dependency on Home Assistant and is the device library
+behind the Home Assistant integration.
+
+The library builds on [modbus-connection](https://github.com/home-assistant-libs/modbus-connection):
+it takes a `ModbusUnit` instead of opening its own socket, so it can share a
+connection with other consumers. Inside Home Assistant that unit comes from the
+Modbus integration's `async_get_unit`.
 
 Tested against an AP310 with firmware 2.68.
 
 ## Installation
 
 ```bash
-pip install pypluggit
+pip install "pypluggit[pymodbus]"   # or [tmodbus]; the bare package pulls no backend
 ```
 
 ## Usage
@@ -17,16 +22,21 @@ pip install pypluggit
 ```python
 import asyncio
 
-from pypluggit import PluggitClient
+from modbus_connection import ModbusTcpParams
+from modbus_connection.pymodbus import ModbusConnection
+
+from pypluggit import Pluggit
 
 
 async def main() -> None:
-    async with PluggitClient("192.0.2.10") as client:
-        info = await client.async_get_device_info()
-        print(info.serial_number, info.firmware_version)
-
-        state = await client.async_get_state()
+    conn = ModbusConnection(ModbusTcpParams(host="192.0.2.10", port=502))
+    try:
+        pluggit = Pluggit(conn.for_unit(1))
+        state = await pluggit.async_update()
+        print(pluggit.device_info.serial_number, pluggit.device_info.firmware_version)
         print(state.outdoor_temperature, state.fan_level, state.unit_mode)
+    finally:
+        await conn.close()
 
 
 asyncio.run(main())
@@ -34,15 +44,18 @@ asyncio.run(main())
 
 ### Reading
 
-- `async_get_device_info()` returns serial number, name, device type, firmware
-  version and the component flags the unit reports. The result is cached.
-- `async_get_state()` returns temperatures T1 to T5, fan speeds, fan level,
-  operating mode, alarm, bypass state and thresholds, humidity, VOC, preheater
-  duty cycle, week program, filter days and operating hours. It needs seven
-  Modbus requests.
+- `async_update()` reads the device information on first use, then all live
+  values: temperatures T1 to T5, fan speeds, fan level, operating mode, alarm,
+  bypass state and thresholds, humidity, VOC, preheater duty cycle, week
+  program, filter days, operating hours and device time. It returns a
+  `PluggitState` and keeps it in `state`.
+- `device_info` / `async_get_device_info()` give serial number, name, device
+  type, firmware version and the component flags the unit reports.
 
 Temperatures are `None` when the unit reports no sensor (it sends 88.0 for a
 missing T5). Enum values the library does not know are passed through as `int`.
+Note that the component flags the unit reports are not reliable on every
+firmware.
 
 ### Writing
 
@@ -51,9 +64,8 @@ missing T5). Enum values the library does not know are passed through as `int`.
 
 ### Errors
 
-All errors derive from `PluggitError`: `PluggitConnectionError` when the unit is
-unreachable or the connection drops, `PluggitResponseError` when the unit answers
-with a Modbus exception or unexpected data.
+Communication errors are raised as `modbus_connection.ModbusError` subclasses,
+for example `ModbusConnectionError` or `ModbusTimeoutError`.
 
 ## Protocol notes
 
