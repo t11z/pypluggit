@@ -4,14 +4,15 @@ build-backend = "hatchling.build"
 
 [project]
 name = "pypluggit"
-version = "0.1.0"
-description = "Async Python client for Pluggit ventilation units (AP310/AP460) over Modbus TCP"
+version = "0.2.0"
+description = "Async Python library for Pluggit ventilation units (AP190/AP310/AP460) over Modbus"
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Thomas Sprock" }]
 requires-python = ">=3.12"
-dependencies = ["pymodbus>=3.10.0"]
+dependencies = ["modbus-connection>=4.12.4"]
+
 keywords = ["pluggit", "modbus", "ventilation", "home-assistant", "asyncio"]
 classifiers = [
     "Development Status :: 3 - Alpha",
@@ -30,6 +31,10 @@ classifiers = [
 Homepage = "https://github.com/t11z/pypluggit"
 Issues = "https://github.com/t11z/pypluggit/issues"
 
+[project.optional-dependencies]
+pymodbus = ["modbus-connection[pymodbus]>=4.12.4"]
+tmodbus = ["modbus-connection[tmodbus]>=4.12.4"]
+
 [dependency-groups]
 dev = [
     "mypy>=1.13",
@@ -37,6 +42,7 @@ dev = [
     "pytest-asyncio>=0.25",
     "pytest-cov>=6.0",
     "ruff>=0.8",
+    "modbus-connection[pymodbus]>=4.12.4",
 ]
 
 [tool.hatch.build.targets.sdist]

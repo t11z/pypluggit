@@ -1,14 +1,9 @@
-"""Fixtures: a fake Modbus client backed by registers captured from an AP310."""
+"""Fixtures: a mock Modbus unit loaded with registers captured from an AP310."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass, field
-from typing import Any
-
 import pytest
-
-from pypluggit import client as client_module
+from modbus_connection.mock import MockModbusConnection, MockModbusUnit
 
 # Raw register values read from a Pluggit AP310 (firmware 2.68), low word first.
 AP310_REGISTERS: dict[int, list[int]] = {
@@ -44,77 +39,15 @@ AP310_REGISTERS: dict[int, list[int]] = {
 }
 
 
-@dataclass
-class FakeResponse:
-    registers: list[int] = field(default_factory=list)
-    error: bool = False
-
-    def isError(self) -> bool:
-        return self.error
-
-
-class FakeModbusClient:
-    """Stand-in for AsyncModbusTcpClient with an in-memory register table."""
-
-    def __init__(self, host: str, **kwargs: Any) -> None:
-        self.host = host
-        self.kwargs = kwargs
-        self.connected = False
-        self.connect_result = True
-        self.connect_exc: BaseException | None = None
-        self.read_exc: BaseException | None = None
-        self.write_exc: BaseException | None = None
-        self.reject = False
-        self.short_read = False
-        self.reads: list[tuple[int, int]] = []
-        self.writes: list[tuple[int, list[int]]] = []
-        self.memory: dict[int, int] = {}
-        for address, words in AP310_REGISTERS.items():
-            for i, word in enumerate(words):
-                self.memory[address + i] = word
-
-    async def connect(self) -> bool:
-        if self.connect_exc:
-            raise self.connect_exc
-        self.connected = self.connect_result
-        return self.connect_result
-
-    def close(self) -> None:
-        self.connected = False
-
-    async def read_holding_registers(
-        self, address: int, *, count: int, device_id: int
-    ) -> FakeResponse:
-        if self.read_exc:
-            raise self.read_exc
-        self.reads.append((address, count))
-        if self.reject:
-            return FakeResponse(error=True)
-        words = [self.memory.get(address + i, 0) for i in range(count)]
-        if self.short_read:
-            words = words[:-1]
-        return FakeResponse(words)
-
-    async def write_registers(
-        self, address: int, values: list[int], *, device_id: int
-    ) -> FakeResponse:
-        if self.write_exc:
-            raise self.write_exc
-        if self.reject:
-            return FakeResponse(error=True)
-        self.writes.append((address, values))
-        return FakeResponse()
+def load(unit: MockModbusUnit, registers: dict[int, list[int]]) -> None:
+    for address, words in registers.items():
+        for i, word in enumerate(words):
+            unit.holding[address + i] = word
 
 
 @pytest.fixture
-def fake(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[FakeModbusClient]]:
-    """Patch the Modbus client; yields the list of fakes created."""
-    created: list[FakeModbusClient] = []
-
-    def factory(host: str, **kwargs: Any) -> FakeModbusClient:
-        inst = FakeModbusClient(host, **kwargs)
-        created.append(inst)
-        return inst
-
-    monkeypatch.setattr(client_module, "AsyncModbusTcpClient", factory)
-    yield created
+def unit() -> MockModbusUnit:
+    """A mock unit answering like an AP310."""
+    mock = MockModbusConnection().for_unit(1)
+    load(mock, AP310_REGISTERS)
+    return mock

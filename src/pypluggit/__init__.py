@@ -1,20 +1,26 @@
-"""Async Python client for Pluggit ventilation units over Modbus TCP."""
+"""Async Python library for Pluggit ventilation units over Modbus."""
 
-from .client import PluggitClient
-from .const import Alarm, BypassState, Component, ModeCommand, UnitMode
-from .exceptions import PluggitConnectionError, PluggitError, PluggitResponseError
+from .const import (
+    DEFAULT_PORT,
+    DEFAULT_UNIT_ID,
+    Alarm,
+    BypassState,
+    Component,
+    ModeCommand,
+    UnitMode,
+)
+from .device import Pluggit
 from .models import PluggitDeviceInfo, PluggitState
 
 __all__ = [
+    "DEFAULT_PORT",
+    "DEFAULT_UNIT_ID",
     "Alarm",
     "BypassState",
     "Component",
     "ModeCommand",
-    "PluggitClient",
-    "PluggitConnectionError",
+    "Pluggit",
     "PluggitDeviceInfo",
-    "PluggitError",
-    "PluggitResponseError",
     "PluggitState",
     "UnitMode",
 ]
